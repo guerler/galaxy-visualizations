@@ -1,5 +1,6 @@
 import { createStore, combineReducers, applyMiddleware, compose } from "redux";
 import { keplerGlReducer, enhanceReduxMiddleware } from "@kepler.gl/reducers";
+import { aiAssistantReducer } from "@kepler.gl/ai-assistant";
 import thunk from "redux-thunk";
 
 function storeFactory() {
@@ -11,9 +12,12 @@ function storeFactory() {
         },
     });
 
-    // Build full Redux store
+    // Build full Redux store, with the AI assistant's state and Kepler's under `demo`, where the assistant reads them
     const reducers = combineReducers({
-        keplerGl: customizedKeplerReducer,
+        demo: combineReducers({
+            keplerGl: customizedKeplerReducer,
+            aiAssistant: aiAssistantReducer,
+        }),
     });
 
     const middlewares = enhanceReduxMiddleware([thunk]);

@@ -15,12 +15,15 @@
         "prettier": "prettier --write 'package.json' '*.js' 'src/**/*.jsx'"
     },
     "devDependencies": {
+        "@deck.gl/core": "^8.9.36",
         "@kepler.gl/actions": "^3.2.6",
+        "@kepler.gl/ai-assistant": "^3.2.6",
         "@kepler.gl/components": "^3.2.6",
         "@kepler.gl/constants": "^3.2.6",
         "@kepler.gl/processors": "^3.2.6",
         "@kepler.gl/reducers": "^3.2.6",
         "@kepler.gl/table": "^3.2.6",
+        "@openassistant/ui": "^0.5.20",
         "galaxy-charts": "^0.1.21",
         "galaxy-charts-xml-parser": "^1.0.3",
         "prettier": "^3.10.2",

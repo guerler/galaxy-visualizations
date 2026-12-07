@@ -1,11 +1,23 @@
 // src/main.jsx
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Provider } from "react-redux";
+import { Provider, useDispatch, useSelector } from "react-redux";
+import { ThemeProvider } from "styled-components";
+import { WebMercatorViewport } from "@deck.gl/core";
 import storeFactory from "./store";
-import { KeplerGl } from "@kepler.gl/components";
+import { injectComponents, MapControlFactory } from "@kepler.gl/components";
 import { addDataToMap, wrapTo } from "@kepler.gl/actions";
+import {
+    AiAssistantControlFactory,
+    AiAssistantPanel,
+    setMapBoundary,
+    setScreenCaptured,
+    setStartScreenCapture,
+} from "@kepler.gl/ai-assistant";
+import { theme } from "@kepler.gl/styles";
 import { findPointFieldPairs } from "@kepler.gl/table";
+import { ScreenshotWrapper } from "@openassistant/ui";
+import "@openassistant/ui/dist/index.css";
 import loadDataset from "./load";
 import { buildKeplerConfig, parseInputs } from "./config";
 
@@ -29,6 +41,62 @@ async function attachDevelopmentData() {
 // Prevent overflow
 document.body.style.margin = "0";
 appElement.style.overflow = "hidden";
+
+// Width of the AI assistant panel beside the map
+const AI_ASSISTANT_WIDTH = 360;
+
+// Adds the AI assistant button to Kepler's map controls
+AiMapControlFactory.deps = [AiAssistantControlFactory, ...MapControlFactory.deps];
+function AiMapControlFactory(AiAssistantControl, ...deps) {
+    const MapControl = MapControlFactory(...deps);
+    const actionComponents = [...(MapControl.defaultActionComponents ?? []), AiAssistantControl];
+    return function AiMapControl(props) {
+        return <MapControl {...props} actionComponents={actionComponents} />;
+    };
+}
+
+const KeplerGl = injectComponents([[MapControlFactory, AiMapControlFactory]]);
+
+// Map with the AI assistant panel beside it while the assistant is open
+function KeplerView({ width, height }) {
+    const dispatch = useDispatch();
+    const aiAssistant = useSelector((state) => state.demo.aiAssistant);
+    const aiAssistantOpen = useSelector((state) => state.demo.keplerGl.map?.uiState.mapControls.aiAssistant?.active);
+    const mapWidth = aiAssistantOpen ? width - AI_ASSISTANT_WIDTH : width;
+
+    const onViewStateChange = useCallback(
+        (viewState) => {
+            const viewport = new WebMercatorViewport(viewState);
+            dispatch(setMapBoundary(viewport.unproject([0, 0]), viewport.unproject([viewport.width, viewport.height])));
+        },
+        [dispatch],
+    );
+
+    return (
+        <ScreenshotWrapper
+            startScreenCapture={aiAssistant.screenshotToAsk.startScreenCapture}
+            setScreenCaptured={(screenshot) => dispatch(setScreenCaptured(screenshot))}
+            setStartScreenCapture={(flag) => dispatch(setStartScreenCapture(flag))}>
+            <div style={{ display: "flex", width: `${width}px`, height: `${height}px`, overflow: "hidden" }}>
+                <KeplerGl
+                    id="map"
+                    getState={(state) => state.demo.keplerGl}
+                    mapboxApiAccessToken={null}
+                    width={mapWidth}
+                    height={height}
+                    onViewStateChange={onViewStateChange}
+                />
+                {aiAssistantOpen && (
+                    <ThemeProvider theme={theme}>
+                        <div style={{ width: `${AI_ASSISTANT_WIDTH}px`, height: `${height}px` }}>
+                            <AiAssistantPanel />
+                        </div>
+                    </ThemeProvider>
+                )}
+            </div>
+        </ScreenshotWrapper>
+    );
+}
 
 // Responsive wrapper component
 function KeplerApp({ store, payload }) {
@@ -55,9 +123,7 @@ function KeplerApp({ store, payload }) {
 
     return (
         <Provider store={store}>
-            <div style={{ width: `${size.width}px`, height: `${size.height}px`, overflow: "hidden" }}>
-                <KeplerGl id="map" mapboxApiAccessToken={null} width={size.width} height={size.height} />
-            </div>
+            <KeplerView width={size.width} height={size.height} />
         </Provider>
     );
 }
